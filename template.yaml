@@ -119,6 +119,7 @@ spec:
         description: ${{ parameters.description }}
         defaultBranch: main
         repoVisibility: public
+        gitCommitMessage: 'feat: create ${{ parameters.name }} from the Go web service template'
         token: ${{ secrets.USER_OAUTH_TOKEN }}
 
     - id: fetch-gitops
