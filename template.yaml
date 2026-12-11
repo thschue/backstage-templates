@@ -1,0 +1,155 @@
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: go-web-service
+  title: Go web service
+  description: >-
+    A Go web service the way BeanScale builds them: Dockerfile, CI, release-please,
+    Renovate, a WebApplication and an Argo CD Application in the GitOps repository.
+  tags:
+    - go
+    - recommended
+spec:
+  owner: group:default/beanscale-developers
+  type: service
+
+  parameters:
+    - title: About the service
+      required:
+        - name
+        - description
+        - owner
+      properties:
+        name:
+          title: Name
+          type: string
+          description: Lowercase letters, digits and dashes. Becomes the repository, namespace and hostname.
+          pattern: '^[a-z0-9]([-a-z0-9]*[a-z0-9])?$'
+          maxLength: 40
+          ui:autofocus: true
+        description:
+          title: Description
+          type: string
+          description: One sentence, shown in the catalog and the README
+        owner:
+          title: Owner
+          type: string
+          description: The team that owns the service
+          ui:field: OwnerPicker
+          ui:options:
+            catalogFilter:
+              kind: Group
+        keycloakAuth:
+          title: Add Keycloak login
+          type: boolean
+          default: false
+          description: People log in with Keycloak; the service verifies their tokens
+
+    - title: Repository
+      required:
+        - repoUrl
+      properties:
+        repoUrl:
+          title: Repository location
+          type: string
+          ui:field: RepoUrlPicker
+          ui:options:
+            allowedHosts:
+              - github.com
+            requestUserCredentials:
+              secretsKey: USER_OAUTH_TOKEN
+              additionalScopes:
+                github:
+                  - repo
+                  - workflow
+
+    - title: GitOps
+      required:
+        - gitopsOwner
+        - gitopsRepo
+      properties:
+        gitopsOwner:
+          title: GitOps repository owner
+          type: string
+          description: GitHub user or organization of the GitOps repository
+        gitopsRepo:
+          title: GitOps repository
+          type: string
+          default: beanscale-gitops
+        gitopsBranch:
+          title: Target branch
+          type: string
+          default: main
+        gitopsPath:
+          title: Folder for Argo CD Applications
+          type: string
+          default: apps
+
+  steps:
+    - id: fetch-skeleton
+      name: Render the service
+      action: fetch:template
+      input:
+        url: ./skeleton
+        copyWithoutTemplating:
+          - .github/workflows/*
+        values:
+          name: ${{ parameters.name }}
+          description: ${{ parameters.description }}
+          owner: ${{ parameters.owner }}
+          keycloakAuth: ${{ parameters.keycloakAuth }}
+          repoOwner: ${{ (parameters.repoUrl | parseRepoUrl).owner }}
+          repoName: ${{ (parameters.repoUrl | parseRepoUrl).repo }}
+
+    - id: fetch-identity
+      name: Add the Keycloak client
+      if: ${{ parameters.keycloakAuth }}
+      action: fetch:template
+      input:
+        url: ./identity
+        targetPath: ./deploy
+        values:
+          name: ${{ parameters.name }}
+
+    - id: publish
+      name: Create the repository
+      action: publish:github
+      input:
+        repoUrl: ${{ parameters.repoUrl }}
+        description: ${{ parameters.description }}
+        defaultBranch: main
+        repoVisibility: public
+        token: ${{ secrets.USER_OAUTH_TOKEN }}
+
+    - id: fetch-gitops
+      name: Render the Argo CD Application
+      action: fetch:template
+      input:
+        url: ./gitops
+        targetPath: ./gitops
+        values:
+          name: ${{ parameters.name }}
+          repoUrl: ${{ steps.publish.output.remoteUrl }}
+
+    - id: gitops-pr
+      name: Open the GitOps pull request
+      action: publish:github:pull-request
+      input:
+        repoUrl: github.com?owner=${{ parameters.gitopsOwner }}&repo=${{ parameters.gitopsRepo }}
+        targetBranchName: ${{ parameters.gitopsBranch }}
+        branchName: deploy-${{ parameters.name }}
+        title: Deploy ${{ parameters.name }}
+        description: Adds the Argo CD Application for ${{ parameters.name }}, created from the Go web service template.
+        sourcePath: ./gitops
+        targetPath: ${{ parameters.gitopsPath }}
+        token: ${{ secrets.USER_OAUTH_TOKEN }}
+
+  output:
+    links:
+      - title: Repository
+        url: ${{ steps.publish.output.remoteUrl }}
+      - title: GitOps pull request
+        url: ${{ steps['gitops-pr'].output.remoteUrl }}
+      - title: Open in catalog
+        icon: catalog
+        entityRef: component:default/${{ parameters.name }}

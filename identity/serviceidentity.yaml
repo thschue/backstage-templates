@@ -1,0 +1,9 @@
+apiVersion: platform.learncloudnative.eu/v1alpha1
+kind: ServiceIdentity
+metadata:
+  name: ${{ values.name }}
+spec:
+  login:
+    public: true
+    redirectUris:
+      - https://${{ values.name }}.i.learncloudnative.eu/
