@@ -97,7 +97,7 @@ spec:
           name: ${{ parameters.name }}
           description: ${{ parameters.description }}
           owner: ${{ parameters.owner }}
-          keycloakAuth: ${{ parameters.keycloakAuth }}
+          keycloakAuth: ${{ parameters.keycloakAuth | default(false) }}
           repoOwner: ${{ (parameters.repoUrl | parseRepoUrl).owner }}
           repoName: ${{ (parameters.repoUrl | parseRepoUrl).repo }}
 
@@ -136,13 +136,13 @@ spec:
       name: Open the GitOps pull request
       action: publish:github:pull-request
       input:
-        repoUrl: github.com?owner=${{ parameters.gitopsOwner }}&repo=${{ parameters.gitopsRepo }}
-        targetBranchName: ${{ parameters.gitopsBranch }}
+        repoUrl: github.com?owner=${{ parameters.gitopsOwner }}&repo=${{ parameters.gitopsRepo | default('beanscale-gitops') }}
+        targetBranchName: ${{ parameters.gitopsBranch | default('main') }}
         branchName: deploy-${{ parameters.name }}
         title: Deploy ${{ parameters.name }}
         description: Adds the Argo CD Application for ${{ parameters.name }}, created from the Go web service template.
         sourcePath: ./gitops
-        targetPath: ${{ parameters.gitopsPath }}
+        targetPath: ${{ parameters.gitopsPath | default('apps') }}
         token: ${{ secrets.USER_OAUTH_TOKEN }}
 
   output:
