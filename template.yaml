@@ -152,7 +152,7 @@ spec:
       - title: GitOps pull request
         url: ${{ steps['gitops-pr'].output.remoteUrl }}
       - title: Allow release PRs (Actions settings)
-        url: ${{ steps.publish.output.remoteUrl | replace('.git', '') }}/settings/actions
+        url: https://github.com/${{ (parameters.repoUrl | parseRepoUrl).owner }}/${{ (parameters.repoUrl | parseRepoUrl).repo }}/settings/actions
       - title: Open in catalog
         icon: catalog
         entityRef: component:default/${{ parameters.name }}
